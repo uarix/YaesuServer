@@ -22,7 +22,7 @@ Windows 可运行 Setup.exe，Debian 和 Ubuntu 可安装对应架构的 deb。�
 | drivers | 已按平台分类的 FTDI 运行库与校验清单 |
 | scripts、tests | 构建、归档、协议回环验证 |
 | docs | 用户指南和发布说明 |
-| .cnb.yml | CNB Linux 双架构测试与标签发版 |
+| .cnb.yml | CNB Windows x64、Linux x64 和 ARM64 构建与标签发版 |
 | .github/workflows | GitHub Actions 发布流程 |
 
 本地的 bin、dist、target、.local 和 .refs 不进入版本库。

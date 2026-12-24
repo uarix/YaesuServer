@@ -46,6 +46,4 @@ if [[ $1 == release ]]; then
     cargo build --release --locked --target aarch64-unknown-linux-gnu --manifest-path "$manifest"
   done
   package arm64 target/aarch64-unknown-linux-gnu/release arm64
-  cd dist
-  sha256sum YaesuServer-Linux-{x64,arm64}.{tar.gz,deb} > SHA256SUMS.txt
 fi

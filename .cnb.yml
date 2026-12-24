@@ -18,20 +18,42 @@ main:
       runner:
         tags: cnb:arch:arm64:v8
 
+    - <<: *linux
+      name: Windows x64
+      runner:
+        tags: cnb:arch:amd64
+      stages:
+        - name: Build Windows portable and installer
+          script: bash scripts/cnb-windows.sh
+        - name: Upload Windows commit attachments
+          image: cnbcool/attachments:latest
+          settings:
+            attachments:
+              - dist/YaesuServer-Windows-x64.zip
+              - dist/YaesuServer-Windows-x64-Setup.exe
+
 $:
   tag_push:
     - <<: *linux
-      name: Linux release
+      name: Yaesu Server release
       runner:
         tags: cnb:arch:amd64
       stages:
         - name: Build and verify Linux packages
           script: bash scripts/cnb-linux.sh release
+        - name: Build Windows portable and installer
+          script: bash scripts/cnb-windows.sh
+        - name: Verify all six release files
+          script: |
+            set -eu
+            cd dist
+            sha256sum YaesuServer-Windows-x64.zip YaesuServer-Windows-x64-Setup.exe YaesuServer-Linux-x64.tar.gz YaesuServer-Linux-x64.deb YaesuServer-Linux-arm64.tar.gz YaesuServer-Linux-arm64.deb > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
         - name: Create release
           type: git:release
           options:
             title: Yaesu Server ${CNB_BRANCH}
-            description: Linux x64 / ARM64
+            description: Windows x64, Linux x64 and ARM64
         - name: Upload release packages
           image: cnbcool/attachments:latest
           settings:
@@ -40,4 +62,6 @@ $:
               - dist/YaesuServer-Linux-x64.deb
               - dist/YaesuServer-Linux-arm64.tar.gz
               - dist/YaesuServer-Linux-arm64.deb
+              - dist/YaesuServer-Windows-x64.zip
+              - dist/YaesuServer-Windows-x64-Setup.exe
               - dist/SHA256SUMS.txt

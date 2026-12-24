@@ -47,6 +47,8 @@ Windows 安装器和应用的 D2XX 运行库统一使用 drivers/windows-x64 下
 
 ## CNB 云构建
 
-推送到 main 会在 Linux x64 和 ARM64 原生节点分别运行 Rust 测试、桌面构建、无显示环境测试、UDP 回环及 deb 安装布局检查。推送版本标签前，请确认这两个任务通过。
+推送 main 后，Linux x64 和 ARM64 原生节点分别运行 Rust 测试、桌面构建、无显示环境测试、UDP 回环和 deb 安装布局检查。第三条流水线使用 Linux x64 节点，通过 cargo-xwin、LLVM 编译 Windows MSVC 目标。Wine 和 Xvfb 运行 Inno Setup 6.5.4，生成安装包。Windows ZIP 和 Setup.exe 作为提交附件上传。
 
-发版时让根目录和 desktop 的 Cargo.toml 版本一致，再推送对应标签，例如 v0.2.0。标签流水线在 x64 节点完成原生测试和 ARM64 交叉编译，检查包架构后创建 CNB Release，上传两个架构的 tar.gz、deb 和 SHA256SUMS.txt。其他格式的标签会在版本检查时失败。Windows 安装包仍使用 GitHub Actions 或本地 Windows 构建流程。
+确认三个任务成功后，统一根目录和 desktop 的 Cargo.toml 版本，再推送对应的 v 版本标签，例如 v0.2.0。标签流水线在同一 x64 工作区运行 Linux 原生测试、交叉构建 ARM64、构建 Windows、生成六个包的 SHA256SUMS.txt。成功后才创建 Release 并上传七个文件。标签不匹配会停止发布。
+
+Windows 构建需要访问 Rust 工具链、crates.io、微软 SDK 下载服务和 GitHub Releases。使用 cargo-xwin 前请阅读[微软许可](https://go.microsoft.com/fwlink/?LinkId=2086102)。Windows 实机安装、卸载、驱动和 UAC 仍需单独验证。GitHub Actions 和本机 PowerShell 构建流程保留。
