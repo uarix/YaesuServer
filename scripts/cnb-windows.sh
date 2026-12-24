@@ -6,7 +6,7 @@ export DEBIAN_FRONTEND=noninteractive CARGO_TARGET_DIR="$PWD/target"
 dpkg --add-architecture i386
 apt-get update
 apt-get install -y --no-install-recommends curl ca-certificates python3 clang llvm lld \
-  wine wine64 wine32:i386 xvfb xauth fonts-wine fonts-dejavu-core cabextract
+  wine wine64 wine32:i386 xvfb xauth x11-utils fonts-wine fonts-dejavu-core cabextract
 target=x86_64-pc-windows-msvc
 rustup target add "$target"
 cargo install cargo-xwin --locked --version '=0.25.0'
@@ -31,11 +31,27 @@ echo "fa73bf47a4da250d185d07561c2bfda387e5e20db77e4570004cf6a133cc10b1  $inno" |
 export WINEPREFIX="$PWD/target/cnb-wine" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
 export APP_VERSION
 APP_VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
-timeout 600 xvfb-run -a bash -eu <<'WINE'
+run_wine() {
+  # Start a dedicated Xvfb for Wine instead of relying on xvfb-run with an
+  # inherited DISPLAY/XAUTHORITY from the build environment.
+  local n=99 display auth="$PWD/target/.Xauthority" pid
+  while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
+  display=":$n"
+  rm -f "$auth"
+  Xvfb "$display" -screen 0 1280x1024x24 -nolisten tcp >"$PWD/target/xvfb.log" 2>&1 &
+  pid=$!
+  trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -f "$auth"' EXIT
+  for _ in $(seq 1 50); do
+    DISPLAY="$display" XAUTHORITY="$auth" xdpyinfo >/dev/null 2>&1 && break
+    sleep 0.1
+  done
+  DISPLAY="$display" XAUTHORITY="$auth" timeout 600 bash -eu "$@"
+}
+run_wine -c '
 wineboot --init
-wine target/install/innosetup-6.5.4.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CURRENTUSER '/DIR=C:\Inno'
-wine 'C:\Inno\ISCC.exe' "/DAppVersion=$APP_VERSION" \
+wine target/install/innosetup-6.5.4.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CURRENTUSER "/DIR=C:\Inno"
+wine "C:\Inno\ISCC.exe" "/DAppVersion=$APP_VERSION" \
   "/DPayload=$(winepath -w "$PWD/target/cnb-payload")" "$(winepath -w "$PWD/packaging/windows.iss")"
 wineserver -w
-WINE
+'
 test -s dist/YaesuServer-Windows-x64-Setup.exe
