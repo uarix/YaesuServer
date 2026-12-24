@@ -1,0 +1,273 @@
+import {CheckBox, ScrollView, Palette, Button, LineEdit} from "std-widgets.slint";
+import {Label, Row} from "controls.slint";
+import {DeviceReport} from "report.slint";
+export component Panel inherits Window {
+ title:"Yaesu Server";icon:@image-url("../assets/yaesu.png");background:root.dark ? #181a1e : #f7f8fa;min-width:500px;min-height:510px;preferred-width:500px;preferred-height:510px;default-font-size:14px; default-font-family:root.family;
+ in property <string> family;
+ private property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+ public function preview(light:bool){ Palette.color-scheme = light ? ColorScheme.light : ColorScheme.dark; }
+ in property <[string]> labels;
+ in property <string> status;
+ in property <color> dot;
+ in-out property <string> error;
+in-out property <int> page;
+in-out property <int> picker: -1;
+in-out property <int> action;
+in-out property <bool> pending;
+private property <bool> managing: root.page == 22 && !root.first-run;
+function edit(mode: int, name: string) {
+    root.action = mode;
+    root.user = name;
+    root.pass = "";
+    root.error = "";
+}
+private property <[string]> options: (picker == 4 || picker == 70) ? cat-items : picker == 6 ? rx-items : picker == 7 ? tx-items : picker == 8 ? scope-items : logs-items;
+private property <int> choice: picker == 70 ? hub-idx : picker == 4 ? cat-idx : picker == 6 ? rx-idx : picker == 7 ? tx-idx : picker == 8 ? scope-idx : logs-idx;
+
+changed page => { root.picker = -1; }
+changed user => { root.error = ""; }
+changed pass => { root.error = ""; }
+in property <[string]> ips;
+in property <[string]> nic-names;
+in property <[string]> nic-ips;
+in property <[string]> cat-details;
+in-out property <string> keys;
+in-out property <bool> manual;
+callback switch-mode();
+pure callback port-role(string) -> string;
+in property <[string]> names;
+in-out property <string> cp;
+in-out property <string> ap;
+in-out property <string> sp;
+callback account(bool);
+callback remove(string);
+callback address(string);
+pure callback selected-ip(string,string) -> bool;
+ callback apply(); callback refresh(); callback quit();
+ in-out property <string> ip;
+in-out property <string> port;
+in-out property <string> user;
+in-out property <string> pass;
+in-out property <string> baud;
+ in property <[string]> cat-items;in-out property <int> cat-idx;
+in property <[string]> rx-items;in-out property <int> rx-idx;
+in property <[string]> tx-items;in-out property <int> tx-idx;
+in-out property <int> hub-idx; in property <[string]> scope-items;in-out property <int> scope-idx;
+in property <[string]> logs-items;in-out property <int> logs-idx;
+    // Invalidate the complete client area when a native window is recreated.
+    in-out property <bool> repaint;
+    if root.repaint: Rectangle { width: root.width; height: root.height; background: root.background; }
+    in-out property <bool> first-run;
+    in-out property <bool> ports-open;
+    in property <string> symbols;
+    in property <bool> running;
+    in-out property <bool> only-save;
+    in-out property <bool> autostart;
+    callback advance();
+    callback test-devices();
+    in-out property <bool> report;
+    in property <bool> testing;
+    in property <[string]> outcomes;
+    in property <[string]> tested;
+    if root.report: DeviceReport {
+        labels: root.labels; testing:root.testing; outcomes: root.outcomes; tested:root.tested;
+        back=>{root.report=false;}
+    }
+    private property <color> muted: dark ? #afb6c1 : #555f6d;
+    private property <color> accent: dark ? #80caff : #0067ac;
+    private property <color> surface: dark ? #23262c : #ffffff;
+    function navigate(to: int) {
+        if root.action != 0 { root.edit(0, ""); }
+        root.page = to;
+        root.picker = -1;
+        root.error = "";
+    }
+    if !root.report: VerticalLayout {
+        padding-left: 24px; padding-right: 24px; padding-top: 17px; padding-bottom: 19px; spacing: 12px;
+        HorizontalLayout { height: 26px; spacing: 8px;
+            Image { source: @image-url("../assets/yaesu.png"); width: 26px; height: 26px; }
+            Text { text: "Yaesu Server"; font-size: 17px; font-weight: 700; color: Palette.foreground; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Rectangle { width: 8px; Rectangle { height: 8px; width: 8px; border-radius: 4px; background: root.dot; } }
+            Text { text: root.status; color: root.muted; vertical-alignment: center; }
+        }
+        HorizontalLayout { height: 36px; spacing: 8px;
+            for id[i] in [31,30,22]: Rectangle {
+                horizontal-stretch: 1;
+                Text {
+                    text: (root.first-run ? "0" + (i + 1) + "   " : "") + root.labels[id];
+                    color: root.page == id ? root.accent : root.muted;
+                    font-weight: root.page == id ? 700 : 400;
+                    vertical-alignment: center;
+                }
+                Rectangle { y: parent.height - 2px; height: 2px; background: root.page == id ? root.accent : root.muted.transparentize(0.78); }
+                TouchArea { clicked => { root.navigate(id); } }
+            }
+        }
+        HorizontalLayout { height: 36px;
+            Text {
+                text: root.picker >= 0 ? root.labels[root.picker] : root.page == 31 ? root.labels[46] : root.page == 30 ? root.labels[47] : root.first-run ? root.labels[48] :
+                    root.action == 1 ? root.labels[57] : root.action == 2 ? root.labels[36] : root.action == 3 ? root.labels[60] : root.labels[56];
+                font-size: 21px; font-weight: 700; color: Palette.foreground; vertical-alignment: center; horizontal-stretch: 1;
+            }
+            if root.page == 30: Button { text: root.labels[root.manual ? 66 : 65]; clicked => { root.switch-mode(); } }
+            if root.managing && root.action == 0: Button { text: "+  " + root.labels[57]; clicked => { root.edit(1, ""); } }
+            if root.page == 31 && root.picker < 0: Button { text: root.labels[14]; clicked => { root.refresh(); } }
+        }
+        Rectangle { vertical-stretch: 1;
+            if root.page == 30: VerticalLayout { spacing: 12px;
+                Rectangle { background: root.surface; border-radius: 10px; vertical-stretch: 1;
+                    VerticalLayout { padding: 10px; spacing: 6px;
+                        if root.manual: LineEdit { height: 36px; text <=> root.ip; placeholder-text: root.labels[0]; }
+                        if root.manual: Rectangle { vertical-stretch: 1; }
+                        if !root.manual: ScrollView { vertical-stretch: 1;
+                            VerticalLayout { spacing: 2px;
+                                for key[i] in root.ips: Rectangle {
+                                    property <bool> chosen: root.selected-ip(root.keys, key);
+                                    height: 40px; border-radius: 6px;
+                                    background: chosen ? root.accent.transparentize(0.85) : touch.has-hover ? root.muted.transparentize(0.9) : transparent;
+                                    HorizontalLayout { padding-left: 10px; padding-right: 12px; spacing: 10px;
+                                        Rectangle { width: 18px;
+                                            Rectangle { width: 17px; height: 17px; border-radius: 4px; border-width: 1px; border-color: chosen ? root.accent : root.muted; background: chosen ? root.accent : transparent;
+                                                if chosen: Image { width: 16px; height: 16px; source: @image-url("../assets/check.svg"); colorize: root.dark ? #101820 : white; }
+                                            }
+                                        }
+                                        Text { text: root.nic-names[i]; color: Palette.foreground; font-weight: 600; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                                        Text { text: root.nic-ips[i]; color: root.muted; width: 135px; horizontal-alignment: right; vertical-alignment: center; font-size: 13px; overflow: elide; }
+                                    }
+                                    touch := TouchArea { clicked => { root.address(key); } }
+                                    accessible-role: checkbox;
+                                    accessible-label: root.nic-names[i];
+                                    accessible-checked: chosen;
+                                    accessible-action-default => { root.address(key); }
+                                }
+                                Rectangle { vertical-stretch: 1; }
+                            }
+                        }
+                    }
+                }
+                CheckBox { text:root.labels[83]; checked <=> root.autostart; }
+                Rectangle { height: root.ports-open ? 134px : 46px; background: root.surface; border-radius: 10px;
+                    VerticalLayout { padding-left: 14px; padding-right: 14px; spacing: 6px;
+                    Rectangle { height: 46px;
+                        Text { x: 2px; width: parent.width - 36px; horizontal-alignment: left; text: root.labels[52]; color: Palette.foreground; font-weight: 600; vertical-alignment: center; }
+                        Rectangle { x: parent.width - 22px; y: 16px; width: 14px; height: 14px; Rectangle { width: 14px; height: 2px; background: root.accent; } if !root.ports-open: Rectangle { width: 2px; height: 14px; background: root.accent; } }
+                        accessible-role: button;
+                        accessible-label: root.labels[52];
+                        accessible-action-default => { root.ports-open = !root.ports-open; }
+                        TouchArea { clicked => { root.ports-open = !root.ports-open; } }
+                    }
+                    if root.ports-open: HorizontalLayout { height: 32px; spacing: 8px;
+                        Label { width: 72px; text: root.labels[1]; } LineEdit { width: 122px; text <=> root.port; }
+                        Label { width: 72px; text: "CAT"; } LineEdit { width: 122px; text <=> root.cp; }
+                    }
+                    if root.ports-open: HorizontalLayout { height: 32px; spacing: 8px;
+                        Label { width: 72px; text: root.labels[35]; } LineEdit { width: 122px; text <=> root.ap; }
+                        Label { width: 72px; text: root.labels[45]; } LineEdit { width: 122px; text <=> root.sp; }
+                    }
+                }
+            }
+            }
+            if root.first-run && root.page == 22: Rectangle { background: root.surface; border-radius: 10px;
+                VerticalLayout { padding: 22px; spacing: 9px;
+                    Text { height: 22px; text: root.labels[2]; color: Palette.foreground; }
+                    LineEdit { height: 38px; text <=> root.user; placeholder-text: root.labels[54]; }
+                    Rectangle { height: 5px; }
+                    Text { height: 22px; text: root.labels[3]; color: Palette.foreground; }
+                    LineEdit { height: 38px; text <=> root.pass; placeholder-text: root.labels[55]; input-type: password; accepted => { root.apply(); } } 
+                    if root.action != 3: Text { text:"A–Z   a–z   0–9     " + root.symbols; color:root.muted; font-size:14px; wrap:char-wrap; }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+            if root.managing && root.action == 0: ScrollView {
+                VerticalLayout { spacing: 6px;
+                    for name in root.names: Rectangle {
+                        height: 58px; background: root.surface; border-radius: 8px;
+                        HorizontalLayout { padding-left: 14px; padding-right: 10px; spacing: 8px;
+                            Text { text: name; font-weight: 600; color: Palette.foreground; vertical-alignment: center; horizontal-stretch: 1; wrap: char-wrap; }
+                            Rectangle { width: change.preferred-width;
+                                change := Button { height: 32px; width: parent.width; text: root.labels[36]; clicked => { root.edit(2,name); } }
+                            }
+                            Rectangle { width: del.preferred-width;
+                                del := Button { height: 32px; width: parent.width; text: root.labels[34]; enabled: root.names.length > 1; clicked => { root.edit(3,name); } }
+                            }
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+            if root.managing && root.action != 0: Rectangle {
+                background: root.surface; border-radius: 10px;
+                VerticalLayout { padding: 22px; spacing: 10px;
+                    Text { height: 22px; text: root.labels[2]; color: root.muted; }
+                    if root.action == 1: LineEdit { height: 38px; text <=> root.user; placeholder-text: root.labels[54]; }
+                    if root.action != 1: Text { text: root.user; font-size: 17px; font-weight: 600; color: Palette.foreground; wrap: char-wrap; }
+                    if root.action != 3: Text { height: 22px; text: root.labels[root.action == 2 ? 59 : 3]; color: root.muted; }
+                    if root.action != 3: LineEdit { height: 38px; input-type: password; text <=> root.pass; placeholder-text: root.labels[55]; accepted => { root.account(root.action == 2); } } 
+                    if root.action != 3: Text { text:"A–Z   a–z   0–9     " + root.symbols; color:root.muted; font-size:14px; wrap:char-wrap; }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+Rectangle {visible:root.page==31;vertical-stretch:1;background:root.surface;border-radius:10px;
+    if root.picker < 0: VerticalLayout {
+        padding: 10px; spacing: root.scope-idx == 2 ? 3px : 8px;
+        HorizontalLayout { Label { text: root.labels[4]; } Row { title: root.cat-items[root.cat-idx] + root.port-role(root.cat-details[root.cat-idx]) + (root.cat-details[root.cat-idx] == "" ? "" : "   " + root.cat-details[root.cat-idx]); arrow: true; horizontal-stretch: 1; picked => { root.picker = 4; } } }
+        HorizontalLayout { height: 36px; Label { text: root.labels[5]; } LineEdit { text <=> root.baud; horizontal-stretch: 1; } }
+        HorizontalLayout { Label { text: root.labels[6]; } Row { title: root.rx-items[root.rx-idx]; arrow: true; horizontal-stretch: 1; picked => { root.picker = 6; } } }
+        HorizontalLayout { Label { text: root.labels[7]; } Row { title: root.tx-items[root.tx-idx]; arrow: true; horizontal-stretch: 1; picked => { root.picker = 7; } } }
+        HorizontalLayout { Label { text: root.labels[8]; } Row { title: root.scope-items[root.scope-idx]; arrow: true; horizontal-stretch: 1; picked => { root.picker = 8; } } }
+        if root.scope-idx == 2: HorizontalLayout { Label { text: root.labels[70]; } Row { title: root.hub-idx == 0 ? "—" : root.cat-items[root.hub-idx] + "   " + root.cat-details[root.hub-idx]; arrow: true; horizontal-stretch: 1; picked => { root.picker = 70; } } }
+        HorizontalLayout { Label { text: root.labels[9]; } Row { title: root.logs-items[root.logs-idx]; arrow: true; horizontal-stretch: 1; picked => { root.picker = 9; } } }
+    }
+    if root.picker >= 0: VerticalLayout {
+        padding: 14px; spacing: 10px;
+        
+        ScrollView { vertical-stretch: 1;
+            VerticalLayout { spacing: 4px;
+                for item[i] in root.options: Row {
+                    title: root.picker == 70 && i == 0 ? "—" : item; selected: i == root.choice;
+                    suffix: root.picker == 4 ? root.port-role(root.cat-details[i]) : "";
+                    detail: (root.picker == 4 || root.picker == 70) ? root.cat-details[i] : "";
+                    height: self.detail == "" ? 36px : 50px;
+                    picked => {
+                        if root.picker == 70 { root.hub-idx = i; }
+                        if root.picker == 4 { root.cat-idx = i; }
+                        if root.picker == 6 { root.rx-idx = i; }
+                        if root.picker == 7 { root.tx-idx = i; }
+                        if root.picker == 8 { root.scope-idx = i; }
+                        if root.picker == 9 { root.logs-idx = i; }
+                        root.picker = -1;
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+}
+} if root.error!="":Text{text:root.error;color:root.dark ? #ffaba8 : #a12024;wrap:word-wrap;}
+    if root.action != 0: HorizontalLayout { height: 36px; spacing: 10px;
+        Button { text: root.labels[58]; clicked => { root.edit(0,""); } }
+        Rectangle { horizontal-stretch: 1; }
+        Button { primary: root.action != 3; text: root.labels[root.action == 3 ? 64 : root.action == 2 ? 36 : 57];
+            clicked => { if root.action == 3 { root.remove(root.user); } else { root.account(root.action == 2); } }
+        }
+    }
+    if root.action == 0: HorizontalLayout { height: 36px; spacing: 10px;
+        if root.pending && root.page == 22: Text { text: root.labels[61]; color: root.accent; vertical-alignment: center; }
+        if root.picker >= 0: Button { text: root.labels[50]; clicked => { root.picker = -1; } }
+        if root.picker < 0 && root.first-run && root.page != 31: Button { text: root.labels[50]; clicked => { root.navigate(root.page == 22 ? 30 : 31); } }
+        if !root.first-run && !root.managing && root.picker < 0: Button { text: root.labels[16]; clicked => { root.quit(); } }
+
+        Rectangle { horizontal-stretch: 1; }
+        if root.page == 31 && root.picker < 0: Button {text:root.labels[72];clicked=>{root.test-devices();}}
+        if !root.running && root.picker < 0 && (!root.first-run || root.page == 22): Button { text:root.labels[84];clicked=>{root.only-save=true;root.apply();root.only-save=false;} }
+        if root.picker < 0: Button {
+            min-width: 116px; primary: true;
+            text: root.first-run && root.page != 22 ? root.labels[49] : root.labels[root.running ? 62 : 15];
+            clicked => { if root.first-run && root.page != 22 { root.advance(); } else { root.apply(); } }
+        }
+    }
+    }
+}
+
+

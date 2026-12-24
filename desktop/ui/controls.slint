@@ -1,0 +1,22 @@
+import {Palette} from "std-widgets.slint";
+export component Label inherits Text { color:Palette.foreground; width:110px; font-size:14px; vertical-alignment:center; }
+export component Row inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <string> suffix;
+    in property <bool> selected;
+    in property <bool> arrow;
+    callback picked();
+    height: 36px;
+    border-radius: 5px;
+    background: root.selected ? Palette.accent-background.transparentize(0.82) :
+        hit.has-hover ? Palette.foreground.transparentize(0.91) : Palette.foreground.transparentize(0.96);
+    if root.selected: Rectangle { x: 0; y: 8px; width: 3px; height: 20px; border-radius: 2px; background: Palette.accent-background; }
+    if root.detail != "": Text { x: 12px; y: 25px; height: 20px; width: parent.width - 30px; text: root.detail; color: Palette.foreground.transparentize(0.2); font-size: 13px; overflow: elide; }
+    Text { x: 12px; y: root.detail == "" ? 0px : 2px; height: root.detail == "" ? parent.height : 24px; width: parent.width - 34px; text: root.title + root.suffix; color: Palette.foreground; vertical-alignment: center; overflow: elide; }
+    if root.arrow: Text { x: parent.width - 20px; text: "›"; font-size: 19px; color: Palette.foreground; vertical-alignment: center; }
+    hit := TouchArea { clicked => { root.picked(); } }
+    accessible-role: button;
+    accessible-label: title;
+    accessible-action-default => { root.picked(); }
+}

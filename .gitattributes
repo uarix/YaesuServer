@@ -1,0 +1,8 @@
+* text=auto
+*.sh text eol=lf
+*.dll binary
+*.so binary
+*.rgba binary
+*.ico binary
+*.png binary
+drivers/windows-x64/*.zip binary

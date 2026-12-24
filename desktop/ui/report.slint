@@ -1,0 +1,26 @@
+import {Button,Palette,ScrollView} from "std-widgets.slint";
+export component DeviceReport inherits VerticalLayout {
+ in property <[string]> labels;
+ in property <[string]> tested;
+ in property <[string]> outcomes;
+ in property <bool> testing;
+ callback back();
+ padding:24px;spacing:12px;
+ Text {text:root.labels[72];font-size:21px;font-weight:700;color:Palette.foreground;}
+ ScrollView {
+  VerticalLayout { spacing:10px;
+   for device[i] in root.tested: Rectangle {
+    background:Palette.foreground.transparentize(0.94);border-radius:8px;
+    VerticalLayout {padding:12px;spacing:5px;
+     Text {text:device;color:Palette.foreground;font-weight:600;overflow:elide;height:22px;}
+     Text {text:root.outcomes[i];wrap:word-wrap;color: self.text == root.labels[74] ? (Palette.color-scheme == ColorScheme.dark ? #71dfaf : #007348) : self.text == root.labels[73] || self.text == root.labels[82] ? Palette.foreground : (Palette.color-scheme == ColorScheme.dark ? #ffaba8 : #a12024);}
+    }
+   }
+   Rectangle {vertical-stretch:1;}
+  }
+ }
+ HorizontalLayout {height:36px;
+  Rectangle {horizontal-stretch:1;}
+  Button {text:root.labels[root.testing ? 73 : 81];enabled:!root.testing;clicked=>{root.back();}}
+ }
+}
