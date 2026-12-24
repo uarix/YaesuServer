@@ -40,7 +40,9 @@ run_wine() {
   rm -f "$auth"
   Xvfb "$display" -screen 0 1280x1024x24 -nolisten tcp >"$PWD/target/xvfb.log" 2>&1 &
   pid=$!
-  trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -f "$auth"' EXIT
+  # EXIT traps run in global scope where function-local variables are gone;
+  # bake their values into the trap command so set -u cannot trip on them.
+  trap "kill \"$pid\" 2>/dev/null || true; wait \"$pid\" 2>/dev/null || true; rm -f \"$auth\"" EXIT
   for _ in $(seq 1 50); do
     DISPLAY="$display" XAUTHORITY="$auth" xdpyinfo >/dev/null 2>&1 && break
     sleep 0.1
