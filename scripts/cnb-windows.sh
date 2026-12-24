@@ -45,6 +45,10 @@ run_wine() {
     DISPLAY="$display" XAUTHORITY="$auth" xdpyinfo >/dev/null 2>&1 && break
     sleep 0.1
   done
+  DISPLAY="$display" XAUTHORITY="$auth" xdpyinfo >/dev/null 2>&1 || {
+    cat "$PWD/target/xvfb.log" >&2
+    return 1
+  }
   DISPLAY="$display" XAUTHORITY="$auth" timeout 600 bash -eu "$@"
 }
 run_wine -c '
