@@ -4,17 +4,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export DEBIAN_FRONTEND=noninteractive CARGO_TARGET_DIR="$PWD/target"
 dpkg --add-architecture i386
+apt-get update
+apt-get install -y --no-install-recommends gnupg gpgv
 # Debian bookworm ships Wine 8, whose shell32.SHGetKnownFolderPath fails with
 # E_INVALIDARG when Inno Setup 6.5.4 expands "autopf"; use WineHQ stable 11.
 install -d /etc/apt/keyrings
 curl --fail --location --retry 4 https://dl.winehq.org/wine-builds/winehq.key \
   | gpg --dearmor > /etc/apt/keyrings/winehq-archive.key
-apt-get install -y --no-install-recommends gnupg gpgv
 echo "deb [arch=amd64,i386 signed-by=/etc/apt/keyrings/winehq-archive.key] \
   https://mirrors.tuna.tsinghua.edu.cn/wine-builds/debian bookworm main" \
   > /etc/apt/sources.list.d/winehq-bookworm.list
-apt-get update -o Dir::Etc::sourcelist=sources.list.d/winehq-bookworm.list \
-  -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+# Do not limit apt-get update with Dir::Etc::sourcelist: that hides Debian's
+# indexes and makes clang, xvfb, etc. unavailable on the next install.
+apt-get update
 apt-get install -y --no-install-recommends curl ca-certificates python3 clang llvm lld \
   winehq-stable xvfb xauth x11-utils fonts-wine fonts-dejavu-core cabextract
 wine --version
